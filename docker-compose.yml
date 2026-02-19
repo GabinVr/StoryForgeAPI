@@ -1,0 +1,27 @@
+networks:
+  net:
+    driver: bridge
+    
+services:
+  redis:
+    image: redis:latest
+    container_name: storyforge-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./redis:/data
+    networks:
+      - net
+  chromadb:
+    image: chromadb/chroma:0.6.3 
+    volumes:
+      - ./chromadb:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+      - PERSIST_DIRECTORY=/chroma/chroma # this is the default path, change it as needed
+      - ANONYMIZED_TELEMETRY=${ANONYMIZED_TELEMETRY:-FALSE}
+    ports:
+      - 8000:8000
+    networks:
+      - net
+  
