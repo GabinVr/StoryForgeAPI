@@ -1,0 +1,7 @@
+{
+  "dependencies": ["./"],
+  "graphs": {
+    "story_layout_graph": "./story_layout_graph/studio.py:graph"
+  },
+  "env": ".env"
+}
