@@ -1,0 +1,21 @@
+import os
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(BASE_DIR, ".."))
+
+MODEL_DIR = os.path.join(BASE_DIR, "model")
+DATA_DIR = os.path.abspath(os.path.join(BASE_DIR, "..", "data_demo"))
+
+SEUIL_REJET_BRISQUE = 50.0
+SEUIL_MINIMUM_LAION = 5.0
+TARGET_WIDTH = 720
+CLIP_MODEL_NAME = "openai/clip-vit-large-patch14"
+SALIENCY_MODEL_NAME = "ZhengPeng7/BiRefNet"
+DEFAULT_SIMILARITY_THRESHOLD = 0.90
+DEFAULT_TARGET_RATIO = 1.0
+CROP_SCALE_SAMPLES = 12
+CROP_MIN_SCALE = 0.72
+SALIENCY_PROTECTION_QUANTILE = 88.0
+SALIENCY_PROTECTION_FLOOR = 0.55
+BACKGROUND_INTEREST_THRESHOLD = 0.12
+BACKGROUND_INTEREST_QUANTILE = 88.0

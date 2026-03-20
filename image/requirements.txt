@@ -1,0 +1,17 @@
+opencv-contrib-python
+torch
+torchvision
+Pillow
+matplotlib
+imagehash
+tqdm
+transformers
+safetensors
+einops
+kornia
+timm
+facenet-pytorch
+python-dotenv
+langgraph
+openai
+langsmith
