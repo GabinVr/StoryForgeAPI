@@ -73,7 +73,6 @@ class CuratorResources:
                 SALIENCY_MODEL_NAME,
                 trust_remote_code=True,
                 torch_dtype=self.dtype,
-                weights_only=True,
             ).to(self.device)
             self.saliency_model.eval()
             self.saliency_transform = transforms.Compose(
