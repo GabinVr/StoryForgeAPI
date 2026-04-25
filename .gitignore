@@ -212,3 +212,7 @@ __marimo__/
 chromadb
 redis
 audio/data/*
+data/*
+storage/*
+docs/*
+data

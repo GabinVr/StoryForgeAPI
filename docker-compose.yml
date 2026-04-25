@@ -1,7 +1,11 @@
 networks:
   net:
     driver: bridge
-    
+
+volumes:
+  postgres_data:
+  storage_data:
+
 services:
   redis:
     image: redis:latest
@@ -12,16 +16,56 @@ services:
       - ./redis:/data
     networks:
       - net
+
   chromadb:
-    image: chromadb/chroma:0.6.3 
+    image: chromadb/chroma:latest
     volumes:
       - ./chromadb:/chroma/chroma
     environment:
       - IS_PERSISTENT=TRUE
-      - PERSIST_DIRECTORY=/chroma/chroma # this is the default path, change it as needed
+      - PERSIST_DIRECTORY=/chroma/chroma
       - ANONYMIZED_TELEMETRY=${ANONYMIZED_TELEMETRY:-FALSE}
     ports:
-      - 8000:8000
+      - "8000:8000"
     networks:
       - net
-  
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: storyforge-postgres
+    environment:
+      POSTGRES_DB: storyforge
+      POSTGRES_USER: storyforge
+      POSTGRES_PASSWORD: storyforge
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storyforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: storyforge-api
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://storyforge:storyforge@postgres:5432/storyforge
+      - CHROMADB_HOST=chromadb
+      - CHROMADB_PORT=8000
+    volumes:
+      - storage_data:/storage
+      - .:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      chromadb:
+        condition: service_started
+    networks:
+      - net
+
