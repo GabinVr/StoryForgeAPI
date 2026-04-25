@@ -72,6 +72,7 @@ class AudioPart(EmbeddingPart):
     _MIME_TYPES = {
         ".mp3": "audio/mpeg",
         ".wav": "audio/wav",
+        ".m4a": "audio/mp4",
     }
 
     def __init__(self, audio_path: str):
