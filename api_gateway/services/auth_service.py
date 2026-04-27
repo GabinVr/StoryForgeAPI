@@ -92,7 +92,10 @@ async def handle_callback(code: str, state: str, db: AsyncSession):
     )
 
     session = await sessions_repo.create_session(db, user.id)
-    return session, pending["return_to"]
+    return_to = pending["return_to"]
+    if return_to.startswith("/"):
+        return_to = f"{settings.FRONTEND_BASE_URL}{return_to}"
+    return session, return_to
 
 
 async def refresh_token_if_needed(db: AsyncSession, user_id: str) -> str:

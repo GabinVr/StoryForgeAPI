@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api_gateway.deps import get_db, get_current_user
 from api_gateway.db import User
 from api_gateway.repositories import sessions_repo
-from api_gateway.services import auth_service
+from api_gateway.services import auth_service, profile_service
 from api_gateway.settings import settings
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -22,12 +22,25 @@ async def spotify_login(return_to: str | None = Query(default=None)):
 
 @router.get("/spotify/callback")
 async def spotify_callback(
+    request: Request,
+    background_tasks: BackgroundTasks,
     code: str = Query(...),
     state: str = Query(...),
     db: AsyncSession = Depends(get_db),
 ):
-    """Spotify redirects here — creates session cookie and redirects to frontend."""
+    """Spotify redirects here — creates session cookie and redirects to frontend.
+
+    Kicks off a background task to build the user's taste profile (if none exists yet)
+    from their Spotify top tracks.  The task runs after the redirect is sent so it
+    never delays the user-facing response.
+    """
     session, return_to = await auth_service.handle_callback(code=code, state=state, db=db)
+
+    background_tasks.add_task(
+        profile_service.build_taste_profile_if_empty,
+        session.user_id,
+        request.app.state.session_maker,
+    )
 
     response = RedirectResponse(url=return_to, status_code=302)
     response.set_cookie(

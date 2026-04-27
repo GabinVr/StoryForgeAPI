@@ -105,3 +105,32 @@ async def _run_in_executor(fn, *args):
     """Run a synchronous function in a thread pool to avoid blocking the event loop."""
     loop = asyncio.get_event_loop()
     return await loop.run_in_executor(None, functools.partial(fn, *args))
+
+
+async def pre_warm_models() -> None:
+    """Pre-load all heavy ML models in a background thread at server startup.
+
+    Runs concurrently with normal request handling.  Errors are caught and
+    logged — a pre-warm failure never prevents the server from starting or
+    accepting requests.  The models are cached in module-level singletons so
+    the first real job pays no extra loading cost.
+    """
+    def _load():
+        try:
+            res = _get_resources()
+            # CLIP + BRISQUE — loaded by get_clip_bundle / get_brisque_algorithm
+            # (CuratorResources.__post_init__ only sets dtype; actual model load
+            # happens on first use).  Trigger both now so the first job is instant.
+            res.get_clip_bundle()
+            logger.info("Pre-warm: CLIP ready")
+            res.get_saliency_bundle()   # BiRefNet — the expensive one
+            logger.info("Pre-warm: BiRefNet ready")
+            res.get_face_detector()     # MTCNN — fast but nice to have warm
+            logger.info("Pre-warm: face detector ready")
+            _get_llm()                  # OpenAI / Heuristic LLM
+            logger.info("Pre-warm: LLM ready")
+        except Exception as exc:
+            logger.warning("Model pre-warm encountered an error (non-fatal): %s", exc)
+
+    loop = asyncio.get_event_loop()
+    asyncio.ensure_future(loop.run_in_executor(None, _load))

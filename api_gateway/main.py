@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from api_gateway.db import Base, create_engine, create_session_maker
 from api_gateway.logging_config import configure_logging
@@ -31,10 +32,16 @@ async def lifespan(app: FastAPI):
     (storage / "outputs").mkdir(parents=True, exist_ok=True)
 
     from api_gateway.workers.runner import recover_running_jobs, start_worker
+    from api_gateway.services.image_service import pre_warm_models
 
     await recover_running_jobs(session_maker)
     worker_task = asyncio.create_task(start_worker(session_maker))
     logger.info("Worker started")
+
+    # Pre-load heavy ML models (CLIP, BiRefNet, MTCNN) in the background so
+    # the first story generation job pays no cold-start cost.
+    await pre_warm_models()
+    logger.info("Model pre-warming started in background")
 
     yield
 
@@ -49,6 +56,14 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="StoryForgeAPI", lifespan=lifespan)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.FRONTEND_BASE_URL],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     from api_gateway.routes.auth import router as auth_router
     from api_gateway.routes.profile import router as profile_router

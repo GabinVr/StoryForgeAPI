@@ -3,11 +3,25 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import shutil
 from pathlib import Path
 
 from api_gateway.settings import settings
 
 logger = logging.getLogger(__name__)
+
+
+def _passthrough_single_image(source_path: str, output_dir: Path) -> str:
+    """Copy a single source image into the output dir as final.<ext>.
+
+    Used when output_type=montage but only one source image was provided —
+    no compositing is necessary, so we reuse the input as the output asset.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(source_path).suffix or ".png"
+    dest = output_dir / f"final{suffix}"
+    shutil.copy(source_path, dest)
+    return str(dest)
 
 
 async def dispatch(job_id: str, job_type: str, story_id: str | None, session_maker) -> None:
@@ -57,17 +71,24 @@ async def create_story(job_id: str, story_id: str | None, session_maker) -> None
                 image_path, track_data = await asyncio.gather(
                     montage_coro, _recommend_with_own_session(), return_exceptions=False
                 )
+            elif story.output_type == "montage" and len(image_paths) == 1:
+                # Single-image montage: nothing to composite — reuse the input image
+                # as the output and still run the music recommender.
+                logger.info(
+                    "Single-image montage — reusing source image as output",
+                    extra={
+                        "story_id": story_id,
+                        "event": "create_story.single_image_passthrough",
+                    },
+                )
+                image_path = _passthrough_single_image(image_paths[0], output_dir)
+                track_data = await recommender_service.recommend(
+                    db,
+                    context_text=story.context_text,
+                    image_paths=image_paths,
+                )
             else:
-                # song-only: either output_type=song OR montage with <2 images
-                if story.output_type == "montage":
-                    logger.info(
-                        "Montage requested with %d image(s) — falling back to song-only",
-                        len(image_paths),
-                        extra={
-                            "story_id": story_id,
-                            "event": "create_story.montage_fallback",
-                        },
-                    )
+                # song-only: output_type=song OR montage with no images
                 image_path = None
                 track_data = await recommender_service.recommend(
                     db,
@@ -119,17 +140,21 @@ async def regenerate_image(job_id: str, story_id: str | None, session_maker) -> 
             image_paths = [a.path for a in source_assets]
             output_dir = Path(settings.STORAGE_ROOT) / "outputs" / story_id
 
-            if len(image_paths) < 2:
+            if not image_paths:
                 raise RuntimeError(
-                    "Cannot regenerate montage: need at least 2 source images"
+                    "Cannot regenerate image: no source images available"
                 )
 
-            image_path = await image_service.run_montage_pipeline(
-                context_text=story.context_text,
-                language=story.language,
-                image_paths=image_paths,
-                output_dir=output_dir,
-            )
+            if len(image_paths) == 1:
+                # Single-image: nothing to recompose — passthrough the source.
+                image_path = _passthrough_single_image(image_paths[0], output_dir)
+            else:
+                image_path = await image_service.run_montage_pipeline(
+                    context_text=story.context_text,
+                    language=story.language,
+                    image_paths=image_paths,
+                    output_dir=output_dir,
+                )
 
             await assets_repo.save_asset(
                 db, story_id=story_id, role="output", path=image_path, mime_type="image/png"
