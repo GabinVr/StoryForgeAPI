@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import mimetypes
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,6 +12,11 @@ from api_gateway.deps import get_current_user, get_db
 from api_gateway.services.story_service import require_story_owner
 
 router = APIRouter(prefix="/stories", tags=["assets"])
+
+
+def _media_type_for(path: Path) -> str:
+    guessed, _ = mimetypes.guess_type(str(path))
+    return guessed or "image/png"
 
 
 @router.get("/{story_id}/image")
@@ -25,7 +31,7 @@ async def get_story_image(
     path = Path(story.image_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail="Image file not found")
-    return FileResponse(path, media_type="image/png")
+    return FileResponse(path, media_type=_media_type_for(path))
 
 
 @router.get("/{story_id}/download")
@@ -40,8 +46,9 @@ async def download_story_image(
     path = Path(story.image_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail="Image file not found")
+    media_type = _media_type_for(path)
     return FileResponse(
         path,
-        media_type="image/png",
-        headers={"Content-Disposition": f'attachment; filename="story_{story_id}.png"'},
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="story_{story_id}{path.suffix}"'},
     )

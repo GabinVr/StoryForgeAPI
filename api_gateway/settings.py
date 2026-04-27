@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     # App
     APP_ENV: str = "dev"
     APP_BASE_URL: str = "http://localhost:8080"
+    FRONTEND_BASE_URL: str = "http://localhost:3000"
 
     # Database
     DATABASE_URL: str = "postgresql+asyncpg://storyforge:storyforge@localhost:5432/storyforge"
@@ -35,7 +36,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     CHROMADB_HOST: str = "localhost"
     CHROMADB_PORT: int = 8000
-    CHROMADB_COLLECTION: str = "audio_embeddings"
+    CHROMADB_COLLECTION: str = "audio_tracks"
 
 
 settings = Settings()
